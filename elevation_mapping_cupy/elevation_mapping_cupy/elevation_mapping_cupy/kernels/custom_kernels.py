@@ -80,7 +80,7 @@ if GPU_AVAILABLE:
             __device__ bool is_valid(float x, float y, float z,
                                    float sx, float sy, float sz) {
                 float d = point_sensor_distance(x, y, z, sx, sy, sz);
-                float dxy = max(sqrt(x * x + y * y) - ${ramped_height_range_b}, 0.0);
+                float dxy = max(sqrt((x - sx) * (x - sx) + (y - sy) * (y - sy)) - ${ramped_height_range_b}, 0.0);
                 if (d < ${min_valid_distance} * ${min_valid_distance}) {
                     return false;
                 }
@@ -179,11 +179,11 @@ if GPU_AVAILABLE:
                         U map_h = map[get_map_idx(idx, 0)];
                         U map_v = map[get_map_idx(idx, 1)];
                         U num_points = newmap[get_map_idx(idx, 4)];
-                        if (abs(map_h - z) > (map_v * ${mahalanobis_thresh})) {
+                        if (abs(map_h - z) > (sqrt(map_v) * ${mahalanobis_thresh})) {
                             atomicAdd(&map[get_map_idx(idx, 1)], ${outlier_variance});
                         }
                         else {
-                            if (${enable_edge_shaped} && (num_points > ${wall_num_thresh}) && (z < map_h - map_v * ${mahalanobis_thresh} / num_points)) {
+                            if (${enable_edge_shaped} && (num_points > ${wall_num_thresh}) && (z < map_h - sqrt(map_v) * ${mahalanobis_thresh} / num_points)) {
                               // continue;
                             }
                             else {
@@ -329,7 +329,7 @@ if GPU_AVAILABLE:
                 U map_v = map[get_map_idx(idx, 1)];
                 U map_valid = map[get_map_idx(idx, 2)];
                 U map_t = map[get_map_idx(idx, 3)];
-                if (map_valid > 0.5 && (abs(map_h - z) < (map_v * ${mahalanobis_thresh}))
+                if (map_valid > 0.5 && (abs(map_h - z) < (sqrt(map_v) * ${mahalanobis_thresh}))
                     && map_v < ${outlier_variance} / 2.0
                     && map_t > ${traversability_inlier}) {
                     T e = z - map_h;
@@ -729,7 +729,7 @@ def _make_add_points_cpu(
             rows = np.clip(((y - cy) / resolution + 0.5 * height).astype(int), 0, height - 1)
 
             sensor_dist2 = (x - t[0]) ** 2 + (y - t[1]) ** 2 + (z - t[2]) ** 2
-            dxy = np.maximum(np.sqrt(x * x + y * y) - ramped_height_range_b, 0.0)
+            dxy = np.maximum(np.sqrt((x - tf[0]) ** 2 + (y - tf[1]) ** 2) - ramped_height_range_b, 0.0)
 
         finite = np.isfinite(x) & np.isfinite(y) & np.isfinite(z)
         valid = np.ones(n_points, dtype=bool)
@@ -744,7 +744,7 @@ def _make_add_points_cpu(
         map_h = map_[0, rows, cols]
         map_v = map_[1, rows, cols]
 
-        is_outlier = np.abs(map_h - z) > (map_v * mahalanobis_thresh)
+        is_outlier = np.abs(map_h - z) > (np.sqrt(map_v) * mahalanobis_thresh)
 
         outlier_mask = mask & is_outlier
         inlier_mask = mask & ~is_outlier
@@ -812,7 +812,7 @@ def _make_error_counting_cpu(
             map_t = map_[3, r, c]
             if (
                 map_valid > 0.5
-                and abs(map_h - z[idx]) < (map_v * mahalanobis_thresh)
+                and abs(map_h - z[idx]) < (np.sqrt(map_v) * mahalanobis_thresh)
                 and map_v < outlier_variance / 2.0
                 and map_t > traversability_inlier
             ):
@@ -844,7 +844,7 @@ def _make_error_counting_cpu(
             rows = np.clip(((y - cy) / resolution + 0.5 * height).astype(int), 0, height - 1)
 
             sensor_dist2 = (x - tf[0]) ** 2 + (y - tf[1]) ** 2 + (z - tf[2]) ** 2
-            dxy = np.maximum(np.sqrt(x * x + y * y) - ramped_height_range_b, 0.0)
+            dxy = np.maximum(np.sqrt((x - tf[0]) ** 2 + (y - tf[1]) ** 2) - ramped_height_range_b, 0.0)
 
         finite = np.isfinite(x) & np.isfinite(y) & np.isfinite(z)
         valid = np.ones(n_points, dtype=bool)
