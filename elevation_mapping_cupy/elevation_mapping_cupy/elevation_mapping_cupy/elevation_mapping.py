@@ -155,6 +155,7 @@ class ElevationMap:
         # Plugins
         self.plugin_manager = PluginManager(cell_n=self.cell_n)
         self.plugin_manager.load_plugin_settings(param.plugin_config_file)
+        self._plugins_fresh = False
 
         self.map_initializer = MapInitializer(self.initial_variance, param.initialized_variance, xp=xp, method="points")
 
@@ -667,6 +668,25 @@ class ElevationMap:
         else:
             return False
 
+    def _ensure_plugins(self):
+        """Один раз за кадр вычислить все плагины в порядке конфигурации.
+
+        surface_gradient/roughness читают plugin_layers["inpaint"], поэтому
+        плагины нужно считать по порядку до публикации слоёв. Пересчёт на
+        каждый слой роняет FPS, поэтому результат кэшируется до следующего
+        обновления карты.
+        """
+        if self._plugins_fresh:
+            return
+        for layer_name in self.plugin_manager.layer_names:
+            self.plugin_manager.update_with_name(
+                layer_name,
+                self.elevation_map,
+                self.layer_names,
+                rotation=self.base_rotation,
+            )
+        self._plugins_fresh = True
+
     def get_map_with_name_ref(self, name, data):
         """Load a layer according to the name input to the data input.
 
@@ -699,12 +719,7 @@ class ElevationMap:
             elif name == "normal_z":
                 m = self.normal_map.copy()[2, 1:-1, 1:-1]
             elif name in self.plugin_manager.layer_names:
-                self.plugin_manager.update_with_name(
-                    name,
-                    self.elevation_map,
-                    self.layer_names,
-                    rotation=self.base_rotation,
-                )
+                self._ensure_plugins()
                 m = self.plugin_manager.get_map_with_name(name)
                 p = self.plugin_manager.get_param_with_name(name)
                 xp_array = self.xp_of_array(m)
@@ -830,12 +845,7 @@ class ElevationMap:
             idx = self.layer_names.index(name)
             return_map = self.elevation_map[idx]
         elif name in self.plugin_manager.layer_names:
-            self.plugin_manager.update_with_name(
-                name,
-                self.elevation_map,
-                self.layer_names,
-                rotation=self.base_rotation,
-            )
+            self._ensure_plugins()
             return_map = self.plugin_manager.get_map_with_name(name)
         else:
             _log.warning("Layer %s is not in the map, returning traversability!", name)
@@ -1183,6 +1193,7 @@ class ElevationMap:
         self.traversability_buffer[...] = xp.nan
         if reset_plugins:
             self.plugin_manager.reset_layers()
+            self._plugins_fresh = False
 
 
 if __name__ == "__main__":
