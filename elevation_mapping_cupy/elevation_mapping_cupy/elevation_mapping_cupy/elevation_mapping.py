@@ -270,7 +270,7 @@ class ElevationMap:
             self.pad_value(self.elevation_map, shift_value, value=0.0)
             self.pad_value(self.elevation_map, shift_value, idx=1, value=self.initial_variance)
             # Plugin layers are computed on-demand; invalidate cache when shifting.
-            self.plugin_manager.reset_layers()
+            self._reset_plugins()
 
     def shift_map_z(self, delta_z):
         """Shift the relevant layers along the vertical axis.
@@ -687,6 +687,11 @@ class ElevationMap:
             )
         self._plugins_fresh = True
 
+    def _reset_plugins(self):
+        """Сбросить вычисленные слои плагинов и кэш на текущий кадр."""
+        self.plugin_manager.reset_layers()
+        self._plugins_fresh = False
+
     def get_map_with_name_ref(self, name, data):
         """Load a layer according to the name input to the data input.
 
@@ -1079,7 +1084,7 @@ class ElevationMap:
 
             if total_plugin_layers > 0:
                 if len(provided_plugin_layers) != total_plugin_layers:
-                    self.plugin_manager.reset_layers()
+                    self._reset_plugins()
 
         self._invalidate_caches(reset_plugins=True)
 
@@ -1192,7 +1197,7 @@ class ElevationMap:
     def _invalidate_caches(self, reset_plugins: bool = True):
         self.traversability_buffer[...] = xp.nan
         if reset_plugins:
-            self.plugin_manager.reset_layers()
+            self._reset_plugins()
             self._plugins_fresh = False
 
 
