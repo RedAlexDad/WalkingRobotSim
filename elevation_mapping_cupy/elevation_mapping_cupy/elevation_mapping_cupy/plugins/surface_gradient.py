@@ -39,7 +39,10 @@ class SurfaceGradient(PluginBase):
         is_valid = elevation_map[2]
         finite = xp.isfinite(h)
         valid = xp.logical_and(is_valid > 0.5, finite)
-        h_clean = xp.where(valid, h, xp.nan)
+        # h приходит из inpainting и заполнен; маскировать NaN-дыры по valid
+        # до градиента нельзя — иначе уклон считается только в редких
+        # полностью валидных окрестностях. Маска применяется к результату.
+        h_clean = xp.where(finite, h, xp.nan)
 
         if GPU_AVAILABLE and type(h_clean) == cp.ndarray:
             dy, dx = xp.gradient(h_clean, self.resolution, self.resolution, axis=(0, 1))
