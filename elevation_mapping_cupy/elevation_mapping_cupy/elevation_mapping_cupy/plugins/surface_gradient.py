@@ -12,10 +12,12 @@ class SurfaceGradient(PluginBase):
         self,
         cell_n: int = 100,
         input_layer_name: str = "inpaint",
+        resolution: float = 0.1,
         **kwargs,
     ):
         super().__init__()
         self.input_layer_name = input_layer_name
+        self.resolution = float(resolution)
 
     def __call__(
         self,
@@ -40,14 +42,14 @@ class SurfaceGradient(PluginBase):
         h_clean = xp.where(valid, h, xp.nan)
 
         if GPU_AVAILABLE and type(h_clean) == cp.ndarray:
-            dy, dx = xp.gradient(h_clean, axis=(0, 1))
+            dy, dx = xp.gradient(h_clean, self.resolution, self.resolution, axis=(0, 1))
             magnitude = xp.sqrt(dx**2 + dy**2)
             slope = xp.arctan(magnitude)
             slope[~valid] = 0.0
         else:
             h_np = asnumpy(h_clean)
             valid_np = asnumpy(valid)
-            dy, dx = np.gradient(h_np, axis=(0, 1))
+            dy, dx = np.gradient(h_np, self.resolution, self.resolution, axis=(0, 1))
             magnitude = np.sqrt(dx**2 + dy**2)
             slope = np.arctan(magnitude)
             slope[~valid_np] = 0.0

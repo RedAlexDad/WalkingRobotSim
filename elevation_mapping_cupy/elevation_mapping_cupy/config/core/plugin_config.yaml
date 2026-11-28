@@ -31,6 +31,7 @@ surface_gradient:
   layer_name: "slope"
   extra_params:
     input_layer_name: "inpaint"
+    resolution: 0.1
 # Compute terrain roughness as local std dev of elevation
 roughness:
   enable: True
